@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventory Management System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Inventory OS</h1>
+        <p>Manage products, stock, and categories.</p>
+      </div>
+
+      <nav class="nav" aria-label="Primary">
+        <button class="active" data-tab="dashboard" aria-current="page">📊 Dashboard</button>
+        <button data-tab="products">📦 Products</button>
+        <button data-tab="inventory">🔄 Inventory</button>
+        <button data-tab="categories">📁 Categories</button>
+        <button data-tab="subcategories">🔖 Subcategories</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div><strong>API</strong> <span class="muted">localhost:3000</span></div>
+        <div>Optimized for fast stock operations and clean admin workflows.</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h2 id="page-title">Dashboard</h2>
+          <p class="subtle">Inventory analytics and CRUD operations in one place.</p>
+        </div>
+        <div class="topbar-meta">
+          <span id="sync-time">Last synced: --</span>
+          <button id="sync-btn" class="ghost-btn" type="button">Sync now</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <section id="dashboard" class="section active">
+          <div class="grid-stats">
+            <article class="card stat-card">
+              <p class="stat-label">Total Products</p>
+              <div class="stat-value" id="stat-total-products">0</div>
+              <div class="stat-hint">Active catalog entries</div>
+            </article>
+            <article class="card stat-card">
+              <p class="stat-label">Total Stock Value</p>
+              <div class="stat-value" id="stat-stock-value">$0.00</div>
+              <div class="stat-hint">Price × stock total</div>
+            </article>
+            <article class="card stat-card">
+              <p class="stat-label">Low Stock Count</p>
+              <div class="stat-value" id="stat-low-stock">0</div>
+              <div class="stat-hint">Below minimum threshold</div>
+            </article>
+            <article class="card stat-card">
+              <p class="stat-label">Out of Stock Count</p>
+              <div class="stat-value" id="stat-out-of-stock">0</div>
+              <div class="stat-hint">Needs immediate replenishment</div>
+            </article>
+          </div>
+
+          <div class="card panel">
+            <div class="panel-header">
+              <div>
+                <h3 class="section-title">Recent Activity</h3>
+                <p class="subtle">Top 5 inventory movements across the system.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Product</th>
+                    <th>SKU</th>
+                    <th>Type</th>
+                    <th>Change</th>
+                    <th>Prev</th>
+                    <th>New</th>
+                    <th>Reason</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-logs"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="products" class="section">
+          <div class="card panel">
+            <div class="panel-header">
+              <div>
+                <h3 class="section-title">Add / Update Product</h3>
+                <p class="subtle">Create new products or edit an existing row inline.</p>
+              </div>
+            </div>
+            <form id="product-form">
+              <input type="hidden" id="product-id" />
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="product-name">Name</label>
+                  <input id="product-name" type="text" required />
+                </div>
+                <div class="form-group">
+                  <label for="product-sku">SKU</label>
+                  <input id="product-sku" type="text" required />
+                </div>
+                <div class="form-group">
+                  <label for="product-category">Category</label>
+                  <select id="product-category" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="product-subcategory">Subcategory</label>
+                  <select id="product-subcategory" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="product-price">Price</label>
+                  <input id="product-price" type="number" min="0" step="0.01" required />
+                </div>
+                <div class="form-group">
+                  <label for="product-stock">Initial Stock</label>
+                  <input id="product-stock" type="number" min="0" step="1" value="0" />
+                </div>
+                <div class="form-group">
+                  <label for="product-min-stock">Min Stock</label>
+                  <input id="product-min-stock" type="number" min="0" step="1" value="5" />
+                </div>
+              </div>
+              <div class="actions" style="margin-top:12px;">
+                <button id="product-submit" class="primary-btn" type="submit">Add Product</button>
+                <button id="product-cancel" class="secondary-btn hidden" type="button">Cancel</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card panel">
+            <div class="panel-header">
+              <div>
+                <h3 class="section-title">Products</h3>
+                <p class="subtle">Filter, edit, and delete products. Low stock rows are highlighted.</p>
+              </div>
+            </div>
+            <div class="filters">
+              <input id="product-search" class="full-span" type="text" placeholder="Search name or SKU" />
+              <select id="filter-category"></select>
+              <select id="filter-subcategory"></select>
+              <input id="filter-min-price" type="number" min="0" step="0.01" placeholder="Min $" />
+              <input id="filter-max-price" type="number" min="0" step="0.01" placeholder="Max $" />
+              <button id="filter-reset" class="secondary-btn" type="button">Reset</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>SKU</th>
+                    <th>Category</th>
+                    <th>Subcategory</th>
+                    <th>Price</th>
+                    <th>Cost</th>
+                    <th>Stock</th>
+                    <th>Min</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="product-table"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="inventory" class="section">
+          <div class="card panel">
+            <div class="panel-header">
+              <div>
+                <h3 class="section-title">Inventory Movement</h3>
+                <p class="subtle">Track stock in, stock out, and exact adjustments.</p>
+              </div>
+            </div>
+            <form id="inventory-form">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="inventory-category">Category</label>
+                  <select id="inventory-category" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="inventory-subcategory">Subcategory</label>
+                  <select id="inventory-subcategory" required></select>
+                </div>
+                <div class="form-group full">
+                  <label for="inventory-product">Product</label>
+                  <select id="inventory-product" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="inventory-type">Type</label>
+                  <select id="inventory-type" required>
+                    <option value="IN">IN</option>
+                    <option value="OUT">OUT</option>
+                    <option value="ADJUSTMENT">ADJUSTMENT</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="inventory-quantity">Quantity</label>
+                  <input id="inventory-quantity" type="number" min="0" step="1" required />
+                </div>
+                <div class="form-group full">
+                  <label for="inventory-reason">Reason</label>
+                  <input id="inventory-reason" type="text" placeholder="Optional note" />
+                </div>
+              </div>
+              <div class="actions" style="margin-top:12px;">
+                <button class="primary-btn" type="submit">Save Movement</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card panel">
+            <div class="panel-header">
+              <div>
+                <h3 class="section-title">Inventory History</h3>
+                <p class="subtle">Chronological log of stock changes with color-coded movement types.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Product</th>
+                    <th>SKU</th>
+                    <th>Type</th>
+                    <th>Change</th>
+                    <th>Prev</th>
+                    <th>New</th>
+                    <th>Reason</th>
+                    <th>By</th>
+                  </tr>
+                </thead>
+                <tbody id="inventory-table"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="categories" class="section">
+          <div class="card panel">
+            <div class="panel-header">
+              <div>
+                <h3 class="section-title">Categories</h3>
+                <p class="subtle">Manage your top-level catalog groups.</p>
+              </div>
+            </div>
+            <form id="category-form">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="category-name">Name</label>
+                  <input id="category-name" type="text" required />
+                </div>
+                <div class="form-group">
+                  <label for="category-description">Description</label>
+                  <input id="category-description" type="text" />
+                </div>
+              </div>
+              <div class="actions" style="margin-top:12px;">
+                <button class="primary-btn" type="submit">Add Category</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card panel">
+            <div class="panel-header">
+              <div>
+                <h3 class="section-title">Category List</h3>
+                <p class="subtle">All categories currently available in the system.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>ID</th><th>Name</th><th>Description</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="category-table"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="subcategories" class="section">
+          <div class="card panel">
+            <div class="panel-header">
+              <div>
+                <h3 class="section-title">Subcategories</h3>
+                <p class="subtle">Manage product groupings under each category.</p>
+              </div>
+            </div>
+            <form id="subcategory-form">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="subcategory-name">Name</label>
+                  <input id="subcategory-name" type="text" required />
+                </div>
+                <div class="form-group">
+                  <label for="subcategory-category">Category</label>
+                  <select id="subcategory-category" required></select>
+                </div>
+                <div class="form-group full">
+                  <label for="subcategory-description">Description</label>
+                  <input id="subcategory-description" type="text" />
+                </div>
+              </div>
+              <div class="actions" style="margin-top:12px;">
+                <button class="primary-btn" type="submit">Add Subcategory</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card panel">
+            <div class="panel-header">
+              <div>
+                <h3 class="section-title">Subcategory List</h3>
+                <p class="subtle">All subcategories joined with their parent category.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>ID</th><th>Name</th><th>Description</th><th>Category</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="subcategory-table"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    const API_BASE = 'http://localhost:3000/api';
+
+    const state = {
+      products: [],
+      categories: [],
+      subcategories: [],
+      inventoryLogs: [],
+      editingProductId: null,
+      editingCategoryId: null,
+      editingSubcategoryId: null,
+      filterBound: false,
+      activeTab: 'dashboard',
+      lastSyncedAt: null
+    };
+
+    const els = {
+      pageTitle: document.getElementById('page-title'),
+      syncTime: document.getElementById('sync-time'),
+      syncBtn: document.getElementById('sync-btn'),
+      toastContainer: document.getElementById('toast-container')
+    };
+
+    function formatCurrency(value) {
+      return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value) || 0);
+    }
+
+    function formatDateTime(value) {
+      return new Date(value).toLocaleString();
+    }
+
+    function showToast(message, type = 'success') {
+      const node = document.createElement('div');
+      node.className = `toast ${type}`;
+      node.innerHTML = `
+        <div>${message}</div>
+        <button type="button" aria-label="Dismiss notification">×</button>
+      `;
+      node.querySelector('button').addEventListener('click', () => node.remove());
+      els.toastContainer.appendChild(node);
+      setTimeout(() => node.remove(), 3200);
+    }
+
+    function updateLastSynced() {
+      state.lastSyncedAt = new Date();
+      els.syncTime.textContent = `Last synced: ${state.lastSyncedAt.toLocaleTimeString()}`;
+    }
+
+    async function fetchJSON(path) {
+      const res = await fetch(`${API_BASE}/${path}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
+      return data;
+    }
+
+    async function postJSON(path, payload, method = 'POST') {
+      const res = await fetch(`${API_BASE}/${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
+      return data;
+    }
+
+    async function deleteJSON(path) {
+      const res = await fetch(`${API_BASE}/${path}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
+      return data;
+    }
+
+    function setActiveTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.section').forEach(section => section.classList.remove('active'));
+      document.querySelectorAll('.nav button').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-current', isActive ? 'page' : 'false');
+      });
+      document.getElementById(tab).classList.add('active');
+      const titles = {
+        dashboard: 'Dashboard',
+        products: 'Products',
+        inventory: 'Inventory',
+        categories: 'Categories',
+        subcategories: 'Subcategories'
+      };
+      els.pageTitle.textContent = titles[tab];
+    }
+
+    function renderEmptyRow(tbodyId, colspan, text) {
+      document.getElementById(tbodyId).innerHTML = `<tr><td colspan="${colspan}"><div class="empty-state">${text}</div></td></tr>`;
+    }
+
+    function buildCategoryOptions(includeAll = false) {
+      const options = state.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      return includeAll ? `<option value="">All Categories</option>${options}` : `<option value="">Select Category</option>${options}`;
+    }
+
+    function subcategoriesForCategory(categoryId) {
+      if (!categoryId) return [];
+      return state.subcategories.filter(s => String(s.category_id) === String(categoryId));
+    }
+
+    function buildSubcategoryOptions(includeAll = false) {
+      const options = state.subcategories.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      return includeAll ? `<option value="">All Subcategories</option>${options}` : `<option value="">Select Subcategory</option>${options}`;
+    }
+
+    function populateSharedDropdowns() {
+      document.getElementById('product-category').innerHTML = buildCategoryOptions(false);
+      document.getElementById('subcategory-category').innerHTML = buildCategoryOptions(false);
+      document.getElementById('filter-category').innerHTML = buildCategoryOptions(true);
+      document.getElementById('filter-subcategory').innerHTML = buildSubcategoryOptions(true);
+      document.getElementById('inventory-category').innerHTML = buildCategoryOptions(false);
+
+      syncProductSubcategoryOptions();
+      syncProductEditCategory();
+      syncInventoryDropdowns();
+    }
+
+    function syncProductSubcategoryOptions(selectedValue = '') {
+      const categoryId = document.getElementById('product-category').value;
+      const subs = categoryId ? subcategoriesForCategory(categoryId) : state.subcategories;
+      document.getElementById('product-subcategory').innerHTML =
+        '<option value="">Select Subcategory</option>' +
+        subs.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      if (selectedValue) {
+        document.getElementById('product-subcategory').value = String(selectedValue);
+      }
+    }
+
+    function syncProductEditCategory() {
+      if (!state.editingProductId) return;
+      const product = state.products.find(p => Number(p.id) === Number(state.editingProductId));
+      if (!product) return;
+      document.getElementById('product-category').value = String(product.category_id);
+      syncProductSubcategoryOptions(product.subcategory_id);
+    }
+
+    function syncInventorySubcategoryOptions(selectedValue = '') {
+      const categoryId = document.getElementById('inventory-category').value;
+      const subs = categoryId ? subcategoriesForCategory(categoryId) : state.subcategories;
+      document.getElementById('inventory-subcategory').innerHTML =
+        '<option value="">Select Subcategory</option>' +
+        subs.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      if (selectedValue) {
+        document.getElementById('inventory-subcategory').value = String(selectedValue);
+      }
+    }
+
+    function syncInventoryProductOptions(selectedValue = '') {
+      const categoryId = document.getElementById('inventory-category').value;
+      const subcategoryId = document.getElementById('inventory-subcategory').value;
+      const filtered = state.products.filter(p => {
+        const matchCategory = !categoryId || String(p.category_id) === String(categoryId);
+        const matchSubcategory = !subcategoryId || String(p.subcategory_id) === String(subcategoryId);
+        return matchCategory && matchSubcategory;
+      });
+
+      document.getElementById('inventory-product').innerHTML =
+        '<option value="">Select Product</option>' +
+        filtered.map(p => `<option value="${p.id}">${p.name} (Current: ${p.quantity_in_stock})</option>`).join('');
+
+      if (selectedValue) {
+        document.getElementById('inventory-product').value = String(selectedValue);
+      }
+    }
+
+    function syncInventoryDropdowns() {
+      syncInventorySubcategoryOptions();
+      syncInventoryProductOptions();
+    }
+
+    function renderProductTable(list) {
+      const rows = list.map(p => {
+        const low = Number(p.quantity_in_stock) <= Number(p.min_stock_level);
+        const status = Number(p.quantity_in_stock) === 0 ? 'Out of Stock' : low ? 'Low Stock' : 'Healthy';
+        return `
+          <tr class="${low ? 'low-stock' : ''}">
+            <td>${p.id}</td>
+            <td>${p.name}</td>
+            <td>${p.sku}</td>
+            <td>${p.category_name}</td>
+            <td>${p.subcategory_name}</td>
+            <td>${formatCurrency(p.price)}</td>
+            <td>${formatCurrency(p.cost_price)}</td>
+            <td>${p.quantity_in_stock}</td>
+            <td>${p.min_stock_level}</td>
+            <td>${status}</td>
+            <td>
+              <button type="button" class="secondary-btn" data-action="edit" data-id="${p.id}">Edit</button>
+              <button type="button" class="danger-btn" data-action="delete" data-id="${p.id}">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      document.getElementById('product-table').innerHTML = rows || '';
+      if (!rows) renderEmptyRow('product-table', 11, 'No matching products found');
+    }
+
+    function filterProducts() {
+      const search = document.getElementById('product-search').value.trim().toLowerCase();
+      const categoryId = document.getElementById('filter-category').value;
+      const subcategoryId = document.getElementById('filter-subcategory').value;
+      const minPrice = document.getElementById('filter-min-price').value === '' ? 0 : Number(document.getElementById('filter-min-price').value);
+      const maxPrice = document.getElementById('filter-max-price').value === '' ? Infinity : Number(document.getElementById('filter-max-price').value);
+
+      const filtered = state.products.filter(product => {
+        const matchSearch = !search || product.name.toLowerCase().includes(search) || product.sku.toLowerCase().includes(search);
+        const matchCategory = !categoryId || String(product.category_id) === categoryId;
+        const matchSubcategory = !subcategoryId || String(product.subcategory_id) === subcategoryId;
+        const price = Number(product.price) || 0;
+        const matchPrice = price >= minPrice && price <= maxPrice;
+        return matchSearch && matchCategory && matchSubcategory && matchPrice;
+      });
+
+      renderProductTable(filtered);
+    }
+
+    function resetProductFilters() {
+      document.getElementById('product-search').value = '';
+      document.getElementById('filter-category').value = '';
+      document.getElementById('filter-subcategory').value = '';
+      document.getElementById('filter-min-price').value = '';
+      document.getElementById('filter-max-price').value = '';
+      renderProductTable(state.products);
+    }
+
+    function resetInventoryFilters() {
+      document.getElementById('inventory-category').value = '';
+      syncInventorySubcategoryOptions();
+      syncInventoryProductOptions();
+    }
+
+    function renderDashboard() {
+      const totalProducts = state.products.length;
+      const lowStock = state.products.filter(p => Number(p.quantity_in_stock) > 0 && Number(p.quantity_in_stock) <= Number(p.min_stock_level)).length;
+      const outOfStock = state.products.filter(p => Number(p.quantity_in_stock) === 0).length;
+      const totalStockValue = state.products.reduce((sum, p) => sum + (Number(p.price) * Number(p.quantity_in_stock)), 0);
+
+      document.getElementById('stat-total-products').textContent = totalProducts;
+      document.getElementById('stat-stock-value').textContent = formatCurrency(totalStockValue);
+      document.getElementById('stat-low-stock').textContent = lowStock;
+      document.getElementById('stat-out-of-stock').textContent = outOfStock;
+
+      const recent = state.inventoryLogs.slice(0, 5);
+      if (!recent.length) {
+        renderEmptyRow('dashboard-logs', 8, 'No recent inventory activity');
+        return;
+      }
+      document.getElementById('dashboard-logs').innerHTML = recent.map(log => `
+        <tr>
+          <td>${formatDateTime(log.created_at)}</td>
+          <td>${log.product_name}</td>
+          <td>${log.sku}</td>
+          <td><span class="badge ${log.change_type.toLowerCase()}">${log.change_type}</span></td>
+          <td>${log.quantity_changed > 0 ? '+' : ''}${log.quantity_changed}</td>
+          <td>${log.previous_quantity}</td>
+          <td>${log.new_quantity}</td>
+          <td>${log.reason || '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderCategories() {
+      const tbody = document.getElementById('category-table');
+      if (!state.categories.length) {
+        renderEmptyRow('category-table', 4, 'No categories yet');
+        return;
+      }
+      tbody.innerHTML = state.categories.map(cat => `
+        <tr data-id="${cat.id}">
+          <td>${cat.id}</td>
+          <td>${cat.name}</td>
+          <td>${cat.description || '-'}</td>
+          <td>
+            <button type="button" class="secondary-btn" data-action="edit-cat" data-id="${cat.id}">Edit</button>
+            <button type="button" class="danger-btn" data-action="delete-cat" data-id="${cat.id}">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderSubcategories() {
+      const tbody = document.getElementById('subcategory-table');
+      if (!state.subcategories.length) {
+        renderEmptyRow('subcategory-table', 5, 'No subcategories yet');
+        return;
+      }
+      tbody.innerHTML = state.subcategories.map(sub => `
+        <tr data-id="${sub.id}">
+          <td>${sub.id}</td>
+          <td>${sub.name}</td>
+          <td>${sub.description || '-'}</td>
+          <td>${sub.category_name}</td>
+          <td>
+            <button type="button" class="secondary-btn" data-action="edit-sub" data-id="${sub.id}">Edit</button>
+            <button type="button" class="danger-btn" data-action="delete-sub" data-id="${sub.id}">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderInventory() {
+      const tbody = document.getElementById('inventory-table');
+      if (!state.inventoryLogs.length) {
+        renderEmptyRow('inventory-table', 9, 'No inventory history yet');
+        return;
+      }
+      tbody.innerHTML = state.inventoryLogs.map(log => `
+        <tr>
+          <td>${formatDateTime(log.created_at)}</td>
+          <td>${log.product_name}</td>
+          <td>${log.sku}</td>
+          <td><span class="badge ${log.change_type.toLowerCase()}">${log.change_type}</span></td>
+          <td>${log.quantity_changed > 0 ? '+' : ''}${log.quantity_changed}</td>
+          <td>${log.previous_quantity}</td>
+          <td>${log.new_quantity}</td>
+          <td>${log.reason || '-'}</td>
+          <td>${log.performed_by || '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadCategories() {
+      state.categories = await fetchJSON('categories');
+      renderCategories();
+      populateSharedDropdowns();
+    }
+
+    async function loadSubcategories() {
+      state.subcategories = await fetchJSON('subcategories');
+      renderSubcategories();
+      populateSharedDropdowns();
+    }
+
+    async function loadProducts() {
+      state.products = await fetchJSON('products');
+      populateSharedDropdowns();
+      renderProductTable(state.products);
+      filterProducts();
+    }
+
+    async function loadInventory() {
+      state.inventoryLogs = await fetchJSON('inventory');
+      populateSharedDropdowns();
+      renderInventory();
+      if (state.activeTab === 'dashboard') {
+        renderDashboard();
+      }
+    }
+
+    async function loadDashboard() {
+      await Promise.all([loadProducts(), loadInventory()]);
+      renderDashboard();
+    }
+
+    async function syncSection(tab) {
+      try {
+      if (tab === 'dashboard') {
+        await loadDashboard();
+      } else if (tab === 'products') {
+        await loadProducts();
+      } else if (tab === 'inventory') {
+        await loadInventory();
+      } else if (tab === 'categories') {
+        await loadCategories();
+      } else if (tab === 'subcategories') {
+        await Promise.all([loadCategories(), loadSubcategories()]);
+      }
+        updateLastSynced();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function getProductFormPayload() {
+      return {
+        name: document.getElementById('product-name').value.trim(),
+        sku: document.getElementById('product-sku').value.trim(),
+        subcategory_id: Number(document.getElementById('product-subcategory').value),
+        price: Number(document.getElementById('product-price').value),
+        quantity_in_stock: Number(document.getElementById('product-stock').value) || 0,
+        min_stock_level: Number(document.getElementById('product-min-stock').value) || 0
+      };
+    }
+
+    async function submitProductForm(event) {
+      event.preventDefault();
+      try {
+        const payload = getProductFormPayload();
+        const editing = state.editingProductId !== null;
+        const endpoint = editing ? `products/${state.editingProductId}` : 'products';
+        const method = editing ? 'PUT' : 'POST';
+        await postJSON(endpoint, payload, method);
+        showToast(editing ? 'Product updated successfully.' : 'Product added successfully.');
+        resetProductForm();
+        await loadProducts();
+        await loadInventory();
+        await loadDashboard();
+        updateLastSynced();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function resetProductForm() {
+      state.editingProductId = null;
+      document.getElementById('product-form').reset();
+      document.getElementById('product-category').value = '';
+      syncProductSubcategoryOptions();
+      document.getElementById('product-stock').value = 0;
+      document.getElementById('product-min-stock').value = 5;
+      document.getElementById('product-submit').textContent = 'Add Product';
+      document.getElementById('product-cancel').classList.add('hidden');
+    }
+
+    async function handleProductActionClick(event) {
+      const btn = event.target.closest('button[data-action]');
+      if (!btn) return;
+      const id = Number(btn.dataset.id);
+      const action = btn.dataset.action;
+      const product = state.products.find(p => Number(p.id) === id);
+      if (!product) return;
+
+      if (action === 'edit') {
+        state.editingProductId = id;
+        document.getElementById('product-name').value = product.name;
+        document.getElementById('product-sku').value = product.sku;
+        document.getElementById('product-category').value = String(product.category_id);
+        syncProductSubcategoryOptions(product.subcategory_id);
+        document.getElementById('product-subcategory').value = String(product.subcategory_id);
+        document.getElementById('product-price').value = product.price;
+        document.getElementById('product-stock').value = product.quantity_in_stock;
+        document.getElementById('product-min-stock').value = product.min_stock_level;
+        document.getElementById('product-submit').textContent = 'Update Product';
+        document.getElementById('product-cancel').classList.remove('hidden');
+        document.querySelector('[data-tab="products"]').click();
+        document.getElementById('products').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+
+      if (action === 'delete') {
+        if (!confirm(`Delete product "${product.name}"? This action cannot be undone.`)) return;
+        try {
+          await deleteJSON(`products/${id}`);
+          showToast('Product deleted successfully.');
+          if (state.editingProductId === id) resetProductForm();
+          await loadProducts();
+          await loadInventory();
+          await loadDashboard();
+          updateLastSynced();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      }
+    }
+    async function handleCategoryActionClick(event) {
+      const btn = event.target.closest('button[data-action]');
+      if (!btn) return;
+
+      const id = Number(btn.dataset.id);
+      const action = btn.dataset.action;
+      const category = state.categories.find(c => Number(c.id) === id);
+      if (!category) return;
+
+      if (action === 'delete-cat') {
+        if (!confirm(`Delete category "${category.name}"? This action cannot be undone.`)) return;
+
+        try {
+          await deleteJSON(`categories/${id}`);
+          showToast('Category deleted successfully.');
+          if (state.editingCategoryId === id) resetCategoryForm();
+          await Promise.all([loadCategories(), loadSubcategories(), loadProducts(), loadInventory(), loadDashboard()]);
+          updateLastSynced();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+        return;
+      }
+
+      if (action === 'edit-cat') {
+        state.editingCategoryId = id;
+        document.getElementById('category-name').value = category.name;
+        document.getElementById('category-description').value = category.description || '';
+        document.getElementById('category-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        document.querySelector('#category-form button[type="submit"]').textContent = 'Update Category';
+        showToast('Category loaded for editing.');
+      }
+    }
+
+    async function handleSubcategoryActionClick(event) {
+      const btn = event.target.closest('button[data-action]');
+      if (!btn) return;
+
+      const id = Number(btn.dataset.id);
+      const action = btn.dataset.action;
+      const subcategory = state.subcategories.find(s => Number(s.id) === id);
+      if (!subcategory) return;
+
+      if (action === 'delete-sub') {
+        if (!confirm(`Delete subcategory "${subcategory.name}"? This action cannot be undone.`)) return;
+        try {
+          await deleteJSON(`subcategories/${id}`);
+          showToast('Subcategory deleted successfully.');
+          if (state.editingSubcategoryId === id) resetSubcategoryForm();
+          await Promise.all([loadCategories(), loadSubcategories(), loadProducts(), loadInventory(), loadDashboard()]);
+          updateLastSynced();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+        return;
+      }
+
+      if (action === 'edit-sub') {
+        state.editingSubcategoryId = id;
+        document.getElementById('subcategory-name').value = subcategory.name;
+        document.getElementById('subcategory-description').value = subcategory.description || '';
+        document.getElementById('subcategory-category').value = String(subcategory.category_id);
+        document.getElementById('subcategory-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        document.querySelector('#subcategory-form button[type="submit"]').textContent = 'Update Subcategory';
+        showToast('Subcategory loaded for editing.');
+      }
+    }
+
+    function resetSubcategoryForm() {
+      state.editingSubcategoryId = null;
+      document.getElementById('subcategory-form').reset();
+      document.querySelector('#subcategory-form button[type="submit"]').textContent = 'Add Subcategory';
+    }
+
+    function resetCategoryForm() {
+      state.editingCategoryId = null;
+      document.getElementById('category-form').reset();
+      document.querySelector('#category-form button[type="submit"]').textContent = 'Add Category';
+    }
+
+    async function submitCategoryForm(event) {
+      event.preventDefault();
+      try {
+        const editing = state.editingCategoryId !== null;
+        const endpoint = editing ? `categories/${state.editingCategoryId}` : 'categories';
+        const method = editing ? 'PUT' : 'POST';
+        await postJSON(endpoint, {
+          name: document.getElementById('category-name').value.trim(),
+          description: document.getElementById('category-description').value.trim()
+        }, method);
+        resetCategoryForm();
+        showToast(editing ? 'Category updated successfully.' : 'Category added successfully.');
+        await Promise.all([loadCategories(), loadSubcategories(), loadProducts(), loadInventory(), loadDashboard()]);
+        updateLastSynced();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function submitSubcategoryForm(event) {
+      event.preventDefault();
+      try {
+        const editing = state.editingSubcategoryId !== null;
+        const endpoint = editing ? `subcategories/${state.editingSubcategoryId}` : 'subcategories';
+        const method = editing ? 'PUT' : 'POST';
+        await postJSON(endpoint, {
+          name: document.getElementById('subcategory-name').value.trim(),
+          description: document.getElementById('subcategory-description').value.trim(),
+          category_id: Number(document.getElementById('subcategory-category').value)
+        }, method);
+        resetSubcategoryForm();
+        showToast(editing ? 'Subcategory updated successfully.' : 'Subcategory added successfully.');
+        await Promise.all([loadCategories(), loadSubcategories(), loadProducts(), loadDashboard()]);
+        updateLastSynced();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function submitInventoryForm(event) {
+      event.preventDefault();
+      const type = document.getElementById('inventory-type').value;
+      const quantity = Number(document.getElementById('inventory-quantity').value);
+      const payload = {
+        product_id: Number(document.getElementById('inventory-product').value),
+        change_type: type,
+        reason: document.getElementById('inventory-reason').value.trim(),
+        performed_by: 'Admin'
+      };
+
+      if (type === 'ADJUSTMENT') {
+        payload.target_quantity = quantity;
+      } else {
+        payload.quantity_changed = quantity;
+      }
+
+      try {
+        await postJSON('inventory', payload);
+        event.target.reset();
+        document.getElementById('inventory-quantity').placeholder = 'Quantity';
+        resetInventoryFilters();
+        showToast('Inventory updated successfully.');
+        await Promise.all([loadInventory(), loadProducts(), loadDashboard()]);
+        updateLastSynced();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('.nav button').forEach(button => {
+        button.addEventListener('click', async () => {
+          setActiveTab(button.dataset.tab);
+          await syncSection(button.dataset.tab);
+        });
+      });
+
+      document.getElementById('sync-btn').addEventListener('click', async () => {
+        await syncSection(state.activeTab);
+      });
+
+      document.getElementById('product-form').addEventListener('submit', submitProductForm);
+      document.getElementById('product-cancel').addEventListener('click', resetProductForm);
+      document.getElementById('category-form').addEventListener('submit', submitCategoryForm);
+      document.getElementById('category-table').addEventListener('click', handleCategoryActionClick);
+      document.getElementById('category-form').addEventListener('reset', resetCategoryForm);
+      document.getElementById('subcategory-form').addEventListener('submit', submitSubcategoryForm);
+      document.getElementById('subcategory-table').addEventListener('click', handleSubcategoryActionClick);
+      document.getElementById('subcategory-form').addEventListener('reset', resetSubcategoryForm);
+      document.getElementById('inventory-form').addEventListener('submit', submitInventoryForm);
+      document.getElementById('product-table').addEventListener('click', handleProductActionClick);
+      const filterIds = ['product-search', 'filter-category', 'filter-subcategory', 'filter-min-price', 'filter-max-price'];
+      filterIds.forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener('input', filterProducts);
+        el.addEventListener('change', filterProducts);
+      });
+
+      document.getElementById('filter-reset').addEventListener('click', resetProductFilters);
+
+      document.getElementById('product-category').addEventListener('change', () => {
+        syncProductSubcategoryOptions();
+      });
+
+      document.getElementById('inventory-category').addEventListener('change', () => {
+        syncInventorySubcategoryOptions();
+        syncInventoryProductOptions();
+      });
+
+      document.getElementById('inventory-subcategory').addEventListener('change', () => {
+        syncInventoryProductOptions();
+      });
+
+      document.getElementById('inventory-type').addEventListener('change', (e) => {
+        document.getElementById('inventory-quantity').placeholder =
+          e.target.value === 'ADJUSTMENT' ? 'Target Stock' : 'Quantity';
+      });
+    }
+
+    async function boot() {
+      bindEvents();
+      try {
+        await Promise.all([loadCategories(), loadSubcategories(), loadProducts(), loadInventory()]);
+        renderDashboard();
+        updateLastSynced();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>
